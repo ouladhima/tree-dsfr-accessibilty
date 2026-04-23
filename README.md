@@ -3,17 +3,20 @@
 Site statique de consultation de la cartographie RMFP avec :
 
 - shell DSFR local vendore dans `dsfr/`
-- navigation HTML accessible en remplacement de l'ancien arbre SVG/D3
-- recherche metier / domaine / famille / ER
+- navigation HTML accessible pour l'usage conforme
+- vue graphique horizontale SVG/D3 synchronisee avec la navigation HTML
+- recherche sur les familles metiers proposees et les libelles metiers proposes
 - pages reglementaires RGAA
 
 ## Points clefs
 
 - source de donnees unique : `data/rmfp-data.json`
+- source Excel versionnee : `data/Correspondance RMFP.xlsx`
 - aucun framework
 - aucun build step
-- dependance front retiree : plus de Google Fonts, plus de CDN D3
-- PDF exposes par liens standards "ouvrir" et "telecharger"
+- D3 charge localement depuis `vendor/d3.min.js`
+- PDF exposes par liens standards `ouvrir` et `telecharger`
+- la vue HTML reste la reference pour l'accessibilite ; le SVG est une visualisation secondaire
 
 ## Structure
 
@@ -25,13 +28,6 @@ Site statique de consultation de la cartographie RMFP avec :
 |   |-- Correspondance RMFP.xlsx
 |   `-- rmfp-data.json
 |-- dsfr/
-|   |-- dsfr.min.css
-|   |-- dsfr.module.min.js
-|   |-- dsfr.nomodule.min.js
-|   |-- favicon/
-|   |-- fonts/
-|   |-- icons/
-|   `-- utility/
 |-- mentions-legales/
 |   `-- index.html
 |-- pdf/
@@ -44,15 +40,53 @@ Site statique de consultation de la cartographie RMFP avec :
 |   `-- index.html
 |-- scripts/
 |   `-- convert_excel_to_json.py
+|-- vendor/
+|   `-- d3.min.js
 |-- index.html
 |-- script.js
 |-- styles.css
 `-- README.md
 ```
 
+## Donnees
+
+Le referentiel actif repose sur deux niveaux :
+
+1. `Famille metier proposee`
+2. `Libelle metier propose`
+
+Le convertisseur `scripts/convert_excel_to_json.py` :
+
+- privilegie la feuille `TCD` quand elle expose ces deux colonnes
+- gere aussi l'ancien format a quatre niveaux en repli
+- regenere `data/rmfp-data.json`
+
+Le JSON publie contient toujours :
+
+- `tree`
+- `records`
+- `fallbackPdf`
+- `file_pdf`
+
+Avec le nouveau classeur, les enregistrements exposent en plus :
+
+- `famille_metiers_proposee`
+- `libelle_metier_propose`
+- `code_metier_ingres`
+
+## Regeneration du JSON
+
+Depuis la racine du projet :
+
+```bash
+python scripts/convert_excel_to_json.py
+```
+
+Par defaut, le script lit `data/Correspondance RMFP.xlsx` et ecrit `data/rmfp-data.json`.
+
 ## Lancer le site en local
 
-Le JSON est charge via HTTP. Il faut donc lancer un serveur local.
+Le JSON est charge via HTTP. Il faut donc lancer un serveur local, par exemple :
 
 ```bash
 python -m http.server 8000
@@ -63,17 +97,6 @@ Puis ouvrir :
 ```text
 http://localhost:8000
 ```
-
-## Donnees
-
-Le contrat JSON n'a pas ete change :
-
-- `tree`
-- `records`
-- `fallbackPdf`
-- `file_pdf`
-
-Le script Python existant peut toujours regenerer `data/rmfp-data.json` depuis l'Excel.
 
 ## Pages disponibles
 
@@ -93,18 +116,8 @@ La page `accessibilite/` publie l'etat initial :
 Important :
 
 - les pages reglementaires contiennent encore des zones `[A COMPLETER AVANT PUBLICATION]`
-- les PDF lies depuis la cartographie ne sont pas inclus dans cette premiere declaration
+- les PDF lies depuis la cartographie ne sont pas inclus dans la premiere declaration
 - un audit RGAA complet reste a conduire avant publication officielle
-
-## Mise a jour du DSFR
-
-Les assets DSFR ont ete vendorises localement depuis le package officiel `@gouvfr/dsfr`.
-
-Si tu veux mettre a jour le bundle plus tard, le principe reste :
-
-1. recuperer la version officielle du package
-2. remplacer le contenu du dossier `dsfr/`
-3. verifier le rendu des pages et des composants utilises
 
 ## Publication
 
