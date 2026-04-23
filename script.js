@@ -10,10 +10,8 @@ const GRAPH_SETTINGS = {
   leafWidth: 344,
 };
 const GRAPH_COLUMNS = [
-  { depth: 1, label: "Domaine fonctionnel" },
-  { depth: 2, label: "Famille" },
-  { depth: 3, label: "Emploi de r\u00e9f\u00e9rence" },
-  { depth: 4, label: "M\u00e9tier FP" },
+  { depth: 1, label: "Famille m\u00e9tier propos\u00e9e", width: GRAPH_SETTINGS.branchWidth + 42 },
+  { depth: 2, label: "Libell\u00e9 m\u00e9tier propos\u00e9", width: GRAPH_SETTINGS.leafWidth + 42 },
 ];
 
 const elements = {
@@ -32,9 +30,9 @@ const elements = {
   detailsContent: document.getElementById("details-content"),
   detailPath: document.getElementById("detail-path"),
   detailLevel: document.getElementById("detail-level"),
-  detailDomain: document.getElementById("detail-domain"),
   detailFamily: document.getElementById("detail-family"),
-  detailEmployment: document.getElementById("detail-employment"),
+  detailJob: document.getElementById("detail-job"),
+  detailCode: document.getElementById("detail-code"),
   detailDocument: document.getElementById("detail-document"),
   detailOpenLink: document.getElementById("detail-open-link"),
   detailDownloadLink: document.getElementById("detail-download-link"),
@@ -47,8 +45,8 @@ const elements = {
   graphOverlayBadge: document.getElementById("graph-overlay-badge"),
   graphOverlayTitle: document.getElementById("graph-overlay-title"),
   graphOverlayPath: document.getElementById("graph-overlay-path"),
-  graphOffersCount: document.getElementById("graph-offers-count"),
-  graphOffersShare: document.getElementById("graph-offers-share"),
+  graphCodeValue: document.getElementById("graph-code-value"),
+  graphFamilySize: document.getElementById("graph-family-size"),
   graphOpenLink: document.getElementById("graph-open-link"),
   graphDownloadLink: document.getElementById("graph-download-link"),
   recenterGraphButton: document.getElementById("recenter-graph"),
@@ -100,7 +98,7 @@ async function init() {
   prepareDataset(dataset);
   collapseAll(false);
   render({ centerNodeId: getDefaultGraphTargetId() });
-  setBadge(`${state.records.length} fiches`, "success");
+  setBadge(`${state.records.length} m\u00e9tiers`, "success");
   updateStatus(getDefaultStatusText());
 }
 
@@ -121,10 +119,9 @@ function prepareDataset(dataset) {
       path,
       _search: normalizeText(
         [
-          record.domaine_fonctionnel,
-          record.famille,
-          record.intitule_er,
-          record.intitule_metier_fp,
+          record.famille_metiers_proposee,
+          record.libelle_metier_propose,
+          record.code_metier_ingres,
           path.join(" "),
         ].join(" ")
       ),
@@ -213,7 +210,7 @@ function renderSearchResults() {
 
       const title = document.createElement("span");
       title.className = "rmfp-result-title";
-      title.textContent = record.intitule_metier_fp;
+      title.textContent = record.libelle_metier_propose;
 
       const path = document.createElement("span");
       path.className = "rmfp-result-path";
@@ -254,7 +251,7 @@ function selectRecord(record, options = {}) {
   hideSearchResults();
 
   if (options.updateSearchField) {
-    elements.searchInput.value = record.intitule_metier_fp;
+    elements.searchInput.value = record.libelle_metier_propose;
   }
 
   selectNode(node, {
@@ -270,7 +267,7 @@ function selectNode(node, options = {}) {
     focusElementId: options.focusElementId || null,
     centerNodeId: options.centerNodeId || node.id,
   });
-  updateStatus(`M\u00e9tier s\u00e9lectionn\u00e9 : ${node.name}.`);
+  updateStatus(`M\u00e9tier propos\u00e9 s\u00e9lectionn\u00e9 : ${node.name}.`);
 }
 
 function onTreeClick(event) {
@@ -729,15 +726,13 @@ function renderGraphOverlay() {
   }
 
   const pdfPath = resolvePdfPath(node.file_pdf);
-  const stats = getInventedOfferStats(node);
+  const parent = node.parentId ? state.nodesById.get(node.parentId) : null;
 
-  elements.graphOverlayBadge.textContent = hasDedicatedPdf(node)
-    ? "M\u00e9tier FP \u00b7 fiche d\u00e9di\u00e9e"
-    : "M\u00e9tier FP \u00b7 fiche standard";
+  elements.graphOverlayBadge.textContent = "M\u00e9tier propos\u00e9";
   elements.graphOverlayTitle.textContent = node.name;
   elements.graphOverlayPath.textContent = node.path.join(" \u2192 ");
-  elements.graphOffersCount.textContent = new Intl.NumberFormat("fr-FR").format(stats.offers);
-  elements.graphOffersShare.textContent = formatShare(stats.share);
+  elements.graphCodeValue.textContent = node.code_metier_ingres || "N/A";
+  elements.graphFamilySize.textContent = new Intl.NumberFormat("fr-FR").format(parent?.leafCount || 1);
   elements.graphOpenLink.href = encodeUriSafe(pdfPath);
   elements.graphDownloadLink.href = encodeUriSafe(pdfPath);
   elements.graphDownloadLink.setAttribute("download", extractFileName(pdfPath));
@@ -799,7 +794,7 @@ function renderDetails() {
 
   if (!node) {
     elements.selectionSummary.textContent =
-      "S\u00e9lectionnez un m\u00e9tier FP dans l'arborescence ou via la recherche.";
+      "S\u00e9lectionnez un m\u00e9tier propos\u00e9 dans l'arborescence ou via la recherche.";
     elements.selectionState.textContent = "Aucune s\u00e9lection";
     elements.selectionState.className = "fr-badge rmfp-badge rmfp-badge--neutral fr-mb-0";
     elements.detailsEmpty.classList.remove("hidden");
@@ -810,17 +805,17 @@ function renderDetails() {
   const pdfPath = resolvePdfPath(node.file_pdf);
   const dedicatedPdf = hasDedicatedPdf(node);
 
-  elements.selectionSummary.textContent = `M\u00e9tier s\u00e9lectionn\u00e9 : ${node.name}.`;
-  elements.selectionState.textContent = dedicatedPdf ? "Fiche d\u00e9di\u00e9e" : "Fiche standard";
-  elements.selectionState.className = dedicatedPdf
-    ? "fr-badge rmfp-badge rmfp-badge--success fr-mb-0"
-    : "fr-badge rmfp-badge rmfp-badge--info fr-mb-0";
+  elements.selectionSummary.textContent = `M\u00e9tier propos\u00e9 s\u00e9lectionn\u00e9 : ${node.name}.`;
+  elements.selectionState.textContent = node.code_metier_ingres
+    ? `Code ${node.code_metier_ingres}`
+    : "M\u00e9tier propos\u00e9";
+  elements.selectionState.className = "fr-badge rmfp-badge rmfp-badge--info fr-mb-0";
 
   elements.detailPath.textContent = node.path.join(" \u2192 ");
-  elements.detailLevel.textContent = "M\u00e9tier FP";
-  elements.detailDomain.textContent = node.path[1] || "Non renseign\u00e9";
-  elements.detailFamily.textContent = node.path[2] || "Non renseign\u00e9e";
-  elements.detailEmployment.textContent = node.path[3] || "Non renseign\u00e9";
+  elements.detailLevel.textContent = "M\u00e9tier propos\u00e9";
+  elements.detailFamily.textContent = node.path[1] || "Non renseign\u00e9e";
+  elements.detailJob.textContent = node.path[2] || node.name || "Non renseign\u00e9";
+  elements.detailCode.textContent = node.code_metier_ingres || "Non renseign\u00e9";
   elements.detailDocument.textContent = `${extractFileName(pdfPath)} (${dedicatedPdf ? "fichier sp\u00e9cifique" : "fichier standard"})`;
   elements.detailOpenLink.href = encodeUriSafe(pdfPath);
   elements.detailDownloadLink.href = encodeUriSafe(pdfPath);
@@ -875,7 +870,7 @@ function updateStatus(message) {
 }
 
 function getDefaultStatusText() {
-  return `${state.records.length} fiche(s) disponible(s). Ouvrez une branche puis s\u00e9lectionnez un m\u00e9tier FP pour afficher la fiche associ\u00e9e.`;
+  return `${state.records.length} m\u00e9tier(s) disponible(s). Ouvrez une famille puis s\u00e9lectionnez un m\u00e9tier propos\u00e9 pour afficher la fiche associ\u00e9e.`;
 }
 
 function getNodeMeta(node) {
@@ -884,21 +879,17 @@ function getNodeMeta(node) {
     return `${level} \u00b7 ${node.leafCount} m\u00e9tier(s)`;
   }
 
-  return `${level} \u00b7 ${hasDedicatedPdf(node) ? "fiche d\u00e9di\u00e9e" : "fiche standard"}`;
+  return node.code_metier_ingres ? `${level} \u00b7 ${node.code_metier_ingres}` : level;
 }
 
 function getCompactLevelLabel(node) {
   switch (node.level) {
     case "root":
       return "Vue";
-    case "domaine":
-      return "Domaine";
-    case "famille":
+    case "famille_metier_proposee":
       return "Famille";
-    case "emploi_reference":
-      return "ER";
-    case "metier_fp":
-      return "M\u00e9tier FP";
+    case "metier_propose":
+      return "M\u00e9tier";
     default:
       return "Niveau";
   }
@@ -939,8 +930,7 @@ function getGraphNodeClass(node, selectedPathIds) {
 }
 
 function getGraphColumnWidth(depth) {
-  const baseWidth = depth >= 4 ? GRAPH_SETTINGS.leafWidth : GRAPH_SETTINGS.branchWidth;
-  return baseWidth + 42;
+  return GRAPH_COLUMNS.find((column) => column.depth === depth)?.width || (GRAPH_SETTINGS.branchWidth + 42);
 }
 
 function getGraphNodeWidth(node) {
@@ -968,7 +958,7 @@ function getGraphNodeSummary(node) {
     return `${node.leafCount} m\u00e9tier(s) rattach\u00e9(s)`;
   }
 
-  return hasDedicatedPdf(node) ? "Fiche PDF d\u00e9di\u00e9e" : "Fiche PDF standard";
+  return node.code_metier_ingres ? `Code INGRES ${node.code_metier_ingres}` : "Code INGRES non renseign\u00e9";
 }
 
 function graphLinkPath(link) {
@@ -981,27 +971,6 @@ function graphLinkPath(link) {
   const targetControlX = targetX - delta * 0.7;
 
   return `M${sourceX},${sourceY} C${sourceControlX},${sourceY} ${targetControlX},${targetY} ${targetX},${targetY}`;
-}
-
-function getInventedOfferStats(node) {
-  const seed = hashString(node.id || node.name);
-  const offers = 100 + (seed % 1901);
-  const share = 0.1 + (((seed >> 5) % 50) / 10);
-
-  return {
-    offers,
-    share: Math.min(5, Number(share.toFixed(1))),
-  };
-}
-
-function formatShare(value) {
-  return `${Number(value || 0).toFixed(1).replace(".", ",")} %`;
-}
-
-function hashString(value) {
-  return Array.from(String(value || "")).reduce((hash, character) => {
-    return (hash * 31 + character.charCodeAt(0)) >>> 0;
-  }, 7);
 }
 
 function wrapSvgText(textSelection, text, width, maxLines = 2) {

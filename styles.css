@@ -104,28 +104,16 @@ body {
   fill: var(--background-flat-blue-france);
 }
 
-.rmfp-graph-node--domaine .rmfp-graph-card {
+.rmfp-graph-node--famille_metier_proposee .rmfp-graph-card {
   fill: var(--background-alt-blue-france);
   stroke: var(--border-default-blue-france);
 }
 
-.rmfp-graph-node--famille .rmfp-graph-card {
-  fill: var(--background-alt-grey);
-}
-
-.rmfp-graph-node--emploi_reference .rmfp-graph-card {
-  fill: var(--background-contrast-grey);
-}
-
-.rmfp-graph-node--famille .rmfp-graph-accent {
+.rmfp-graph-node--famille_metier_proposee .rmfp-graph-accent {
   fill: var(--background-flat-green-archipel);
 }
 
-.rmfp-graph-node--emploi_reference .rmfp-graph-accent {
-  fill: var(--background-flat-orange-terre-battue);
-}
-
-.rmfp-graph-node--metier_fp .rmfp-graph-accent {
+.rmfp-graph-node--metier_propose .rmfp-graph-accent {
   fill: var(--background-flat-blue-ecume);
 }
 

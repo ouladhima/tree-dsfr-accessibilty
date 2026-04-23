@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#000091">
   <meta
     name="description"
-    content="Cartographie RMFP au format DSFR avec navigation HTML accessible, vue graphique horizontale synchronisée, recherche et liens vers les fiches PDF."
+    content="Cartographie RMFP au format DSFR avec navigation HTML accessible, vue graphique horizontale synchronisée, recherche et liens vers les fiches PDF des métiers proposés."
   >
   <link rel="apple-touch-icon" href="dsfr/favicon/apple-touch-icon.png">
   <link rel="icon" href="dsfr/favicon/favicon.svg" type="image/svg+xml">
@@ -49,7 +49,7 @@
                 <p class="fr-header__service-title">Cartographie RMFP</p>
               </a>
               <p class="fr-header__service-tagline">
-                Consultation des correspondances Domaine fonctionnel &rarr; Famille &rarr; Emploi de référence &rarr; Métier FP
+                Consultation des correspondances Famille métier proposée &rarr; Libellé métier proposé
               </p>
             </div>
           </div>
@@ -66,14 +66,14 @@
             <p class="fr-badge rmfp-badge rmfp-badge--info">Catalogue métiers RMFP</p>
             <h1 class="fr-mb-2w">Cartographie interactive des métiers RMFP</h1>
             <p class="fr-text--lg fr-mb-0">
-              Explorez la cartographie des métiers au format HTML accessible, recherchez une fiche et ouvrez le document PDF associé.
+              Explorez les familles métiers proposées et les libellés métiers proposés au format HTML accessible, puis ouvrez le document PDF associé.
             </p>
           </div>
           <div class="fr-col-12 fr-col-lg-4">
             <div class="fr-alert fr-alert--info fr-mb-0" id="accessibilite-mention">
               <h2 class="fr-alert__title">Accessibilité du service</h2>
               <p>
-                &Eacute;tat initial :
+               Etat initial :
                 <a class="fr-link" href="accessibilite/">Accessibilité : non conforme</a>.
                 Les PDF liés depuis la cartographie ne sont pas inclus dans la première déclaration.
               </p>
@@ -86,10 +86,10 @@
         <div class="fr-alert fr-alert--warning fr-mb-4w">
           <h2 class="fr-alert__title">JavaScript est requis</h2>
           <p>
-            La cartographie interactive nécessite JavaScript pour charger les données JSON et afficher l&apos;arborescence.
+            La cartographie interactive nécessite JavaScript pour charger les données JSON et afficher l'arborescence.
             Consultez la
-            <a class="fr-link" href="accessibilite/">déclaration d&apos;accessibilité</a>
-            pour conna&icirc;tre le dispositif de contact &agrave; compléter avant publication.
+            <a class="fr-link" href="accessibilite/">déclaration d'accessibilité</a>
+            pour connaître le dispositif de contact à; compléter avant publication.
           </p>
         </div>
       </noscript>
@@ -122,18 +122,18 @@
               <svg id="graph-svg" class="rmfp-graph-svg" aria-hidden="true" focusable="false"></svg>
 
               <div class="rmfp-graph-overlay hidden" id="graph-overlay" aria-labelledby="graph-overlay-title">
-                <p class="fr-badge rmfp-badge rmfp-badge--info fr-mb-2w" id="graph-overlay-badge">Métier FP</p>
+                <p class="fr-badge rmfp-badge rmfp-badge--info fr-mb-2w" id="graph-overlay-badge">Métier proposé</p>
                 <h3 class="fr-h6 fr-mb-1w" id="graph-overlay-title">Sélection graphique</h3>
                 <p class="rmfp-graph-overlay-path fr-text--xs fr-mb-2w" id="graph-overlay-path"></p>
 
                 <div class="rmfp-graph-stats fr-mb-2w">
                   <p class="rmfp-graph-stat">
-                    <span class="rmfp-graph-stat-value" id="graph-offers-count">0</span>
-                    <span class="rmfp-graph-stat-label">offres actuellement visibles sur le site</span>
+                    <span class="rmfp-graph-stat-value" id="graph-code-value">N/A</span>
+                    <span class="rmfp-graph-stat-label">code métier INGRES</span>
                   </p>
                   <p class="rmfp-graph-stat">
-                    <span class="rmfp-graph-stat-value" id="graph-offers-share">0&nbsp;%</span>
-                    <span class="rmfp-graph-stat-label">du volume estimé des offres</span>
+                    <span class="rmfp-graph-stat-value" id="graph-family-size">0</span>
+                    <span class="rmfp-graph-stat-label">métier(s) dans la famille</span>
                   </p>
                 </div>
 
@@ -158,7 +158,7 @@
                 </div>
 
                 <p class="rmfp-graph-overlay-note fr-text--xs fr-mt-2w fr-mb-0">
-                  Indicateurs provisoires en attente de raccordement aux données offres.
+                  Le panneau de droite reprend le chemin complet et le lien documentaire associé.
                 </p>
               </div>
             </div>
@@ -173,7 +173,7 @@
               <div>
                 <h2 class="fr-h4 fr-mb-1w" id="cartographie-title">Navigation structurée</h2>
                 <p class="fr-text--sm fr-mb-0" id="tree-description">
-                  Utilisez cette version HTML pour opérer l&apos;arborescence au clavier, au lecteur d&apos;écran et pour piloter la vue graphique.
+                  Utilisez cette version HTML pour opérer l'arborescence au clavier, au lecteur d'écran et pour piloter la vue graphique.
                 </p>
               </div>
               <p class="fr-badge rmfp-badge rmfp-badge--info fr-mb-0" id="dataset-badge">Chargement</p>
@@ -182,7 +182,7 @@
             <div class="fr-mt-4w" id="recherche">
               <div class="fr-input-group">
                 <label class="fr-label" for="search-input">
-                  Rechercher un domaine, une famille, un emploi de référence ou un métier
+                  Rechercher une famille métier proposée ou un libellé métier proposé
                 </label>
                 <input
                   class="fr-input"
@@ -192,14 +192,14 @@
                   aria-describedby="search-help search-status"
                 >
                 <p class="fr-hint-text" id="search-help">
-                  La recherche inspecte les quatre niveaux de la cartographie et affiche jusqu&apos;&agrave; huit résultats.
+                  La recherche inspecte les deux niveaux de la cartographie et affiche jusqu'à huit résultats.
                 </p>
               </div>
 
               <div
                 class="fr-btns-group fr-btns-group--inline-sm fr-btns-group--right fr-mb-2w"
                 role="group"
-                aria-label="Actions de recherche et d&apos;affichage"
+                aria-label="Actions de recherche et d'affichage"
               >
                 <button class="fr-btn fr-btn--secondary" id="clear-search" type="button">Effacer la recherche</button>
                 <button class="fr-btn fr-btn--tertiary" id="collapse-all" type="button">Replier tout</button>
@@ -228,16 +228,16 @@
               <div>
                 <h2 class="fr-h4 fr-mb-1w" id="details-title">Fiche sélectionnée</h2>
                 <p class="fr-text--sm fr-mb-0" id="selection-summary">
-                  Sélectionnez un métier FP dans l&apos;arborescence ou via la recherche.
+                  Sélectionnez un métier proposé dans l'arborescence ou via la recherche.
                 </p>
               </div>
               <p class="fr-badge rmfp-badge rmfp-badge--neutral fr-mb-0" id="selection-state">Aucune sélection</p>
             </div>
 
             <div class="fr-alert fr-alert--info fr-mt-4w" id="details-empty">
-              <h3 class="fr-alert__title">Aucun métier sélectionné</h3>
+              <h3 class="fr-alert__title">Aucun métier proposé sélectionné</h3>
               <p>
-                Le panneau de droite affiche le chemin complet, le type de fiche et les liens documentaires du métier choisi.
+                Le panneau de droite affiche le chemin complet, le code INGRES et les liens documentaires du métier choisi.
               </p>
             </div>
 
@@ -251,16 +251,16 @@
                   <dd id="detail-level"></dd>
                 </div>
                 <div>
-                  <dt>Domaine fonctionnel</dt>
-                  <dd id="detail-domain"></dd>
-                </div>
-                <div>
-                  <dt>Famille</dt>
+                  <dt>Famille métier proposée</dt>
                   <dd id="detail-family"></dd>
                 </div>
                 <div>
-                  <dt>Emploi de référence</dt>
-                  <dd id="detail-employment"></dd>
+                  <dt>Libellé métier proposé</dt>
+                  <dd id="detail-job"></dd>
+                </div>
+                <div>
+                  <dt>Code métier INGRES</dt>
+                  <dd id="detail-code"></dd>
                 </div>
                 <div>
                   <dt>Document</dt>
@@ -289,7 +289,7 @@
               </div>
 
               <p class="fr-text--sm fr-mt-3w fr-mb-0" id="detail-pdf-note">
-                Le document PDF s&apos;ouvre dans un nouvel onglet. Ces PDF ne sont pas inclus dans la première déclaration d&apos;accessibilité du service web.
+                Le document PDF s'ouvre dans un nouvel onglet. Ces PDF ne sont pas inclus dans la première déclaration d'accessibilité du service web.
               </p>
             </div>
           </div>
@@ -302,7 +302,7 @@
     <div class="fr-container">
       <div class="fr-footer__body">
         <div class="fr-footer__brand fr-enlarge-link">
-          <a href="./" title="Retour &agrave; l&apos;accueil - Cartographie RMFP - République Française">
+          <a href="./" title="Retour à; l'accueil - Cartographie RMFP - République Française">
             <p class="fr-logo">
               République
               <br>Française
@@ -333,7 +333,7 @@
         <ul class="fr-footer__bottom-list">
           <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="accessibilite/">Accessibilité : non conforme</a></li>
           <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="schema-pluriannuel/">Schéma pluriannuel</a></li>
-          <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="plan-actions/">Plan d&apos;actions</a></li>
+          <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="plan-actions/">Plan d'actions</a></li>
           <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="plan-du-site/">Plan du site</a></li>
           <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" href="mentions-legales/">Mentions légales</a></li>
         </ul>
