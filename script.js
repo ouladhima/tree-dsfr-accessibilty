@@ -366,7 +366,7 @@ function expandPathToNode(node) {
 function render(options = {}) {
   renderTree();
   renderDetails();
-  renderGraph();
+  renderGraphSafely();
   renderGraphOverlay();
 
   if (options.focusElementId) {
@@ -375,6 +375,17 @@ function render(options = {}) {
 
   if (options.centerNodeId) {
     centerGraphOnNode(options.centerNodeId);
+  }
+}
+
+function renderGraphSafely() {
+  try {
+    renderGraph();
+  } catch (error) {
+    console.error("Le rendu de la vue graphique a échoué.", error);
+    setGraphUnavailableState(
+      "Un problème de rendu graphique est survenu. La navigation structurée reste entièrement utilisable."
+    );
   }
 }
 
@@ -461,11 +472,9 @@ function renderGraph() {
   elements.recenterGraphButton.disabled = graphUnavailable;
 
   if (graphUnavailable) {
-    state.graphLayout = { width: 0, height: 0, nodeFrames: new Map() };
-    elements.graphStage.style.width = "";
-    elements.graphStage.style.height = "";
-    elements.graphSvg.innerHTML = "";
-    hideGraphOverlay();
+    setGraphUnavailableState(
+      "La cartographie SVG ne peut pas être affichée pour le moment. La navigation structurée HTML reste entièrement utilisable."
+    );
     return;
   }
 
@@ -475,14 +484,9 @@ function renderGraph() {
   const links = hierarchy.links().filter((link) => link.source.depth > 0);
 
   if (nodes.length === 0) {
-    elements.graphEmpty.hidden = false;
-    elements.graphShell.hidden = true;
-    elements.recenterGraphButton.disabled = true;
-    state.graphLayout = { width: 0, height: 0, nodeFrames: new Map() };
-    elements.graphStage.style.width = "";
-    elements.graphStage.style.height = "";
-    elements.graphSvg.innerHTML = "";
-    hideGraphOverlay();
+    setGraphUnavailableState(
+      "Aucune donnée graphique n’est disponible pour le moment. La navigation structurée reste entièrement utilisable."
+    );
     return;
   }
 
@@ -512,6 +516,9 @@ function renderGraph() {
   elements.graphStage.style.width = `${width}px`;
   elements.graphStage.style.height = `${height}px`;
   state.graphLayout = { width, height, nodeFrames };
+  elements.graphEmpty.hidden = true;
+  elements.graphShell.hidden = false;
+  elements.recenterGraphButton.disabled = false;
 
   buildGraphDefs(svg);
   renderGraphColumns(svg, height, nodes);
@@ -612,6 +619,23 @@ function renderGraph() {
     titleText.selectAll("tspan").remove();
     wrapSvgText(titleText, node.data.name, getGraphNodeWidth(node.data) - 44, 2);
   });
+}
+
+function setGraphUnavailableState(message) {
+  state.graphLayout = { width: 0, height: 0, nodeFrames: new Map() };
+  elements.graphStage.style.width = "";
+  elements.graphStage.style.height = "";
+  elements.graphSvg.innerHTML = "";
+  elements.graphEmpty.hidden = false;
+  elements.graphShell.hidden = true;
+  elements.recenterGraphButton.disabled = true;
+
+  const alertText = elements.graphEmpty.querySelector("p");
+  if (alertText) {
+    alertText.textContent = message;
+  }
+
+  hideGraphOverlay();
 }
 
 function buildGraphDefs(svg) {
@@ -985,29 +1009,44 @@ function wrapSvgText(textSelection, text, width, maxLines = 2) {
     .attr("x", x)
     .attr("dy", 0)
     .style("visibility", "hidden");
+  const measurementNode = measurement.node();
+
+  if (!canMeasureSvgText(measurementNode)) {
+    measurement.remove();
+    renderSvgTextFallback(textSelection, String(text || ""), maxLines, x);
+    return;
+  }
+
   const lines = [];
   let index = 0;
 
-  while (index < words.length && lines.length < maxLines) {
-    let line = words[index];
-    index += 1;
-
-    while (index < words.length) {
-      const candidate = `${line} ${words[index]}`;
-      measurement.text(candidate);
-      if (measurement.node().getComputedTextLength() > width) {
-        break;
-      }
-      line = candidate;
+  try {
+    while (index < words.length && lines.length < maxLines) {
+      let line = words[index];
       index += 1;
+
+      while (index < words.length) {
+        const candidate = `${line} ${words[index]}`;
+        measurement.text(candidate);
+        if (measurementNode.getComputedTextLength() > width) {
+          break;
+        }
+        line = candidate;
+        index += 1;
+      }
+
+      lines.push(line);
     }
 
-    lines.push(line);
-  }
-
-  if (index < words.length) {
-    const remainingText = `${lines.pop() || ""} ${words.slice(index).join(" ")}`.trim();
-    lines.push(truncateSvgText(measurement, remainingText, width));
+    if (index < words.length) {
+      const remainingText = `${lines.pop() || ""} ${words.slice(index).join(" ")}`.trim();
+      lines.push(truncateSvgText(measurement, remainingText, width));
+    }
+  } catch (error) {
+    console.warn("Mesure SVG indisponible, repli sur une troncature simple.", error);
+    measurement.remove();
+    renderSvgTextFallback(textSelection, String(text || ""), maxLines, x);
+    return;
   }
 
   measurement.remove();
@@ -1028,7 +1067,13 @@ function truncateSvgText(measurementSelection, text, width) {
   }
 
   measurementSelection.text(normalized);
-  if (measurementSelection.node().getComputedTextLength() <= width) {
+  const measurementNode = measurementSelection.node();
+
+  if (!canMeasureSvgText(measurementNode)) {
+    return truncateTextByCharacters(normalized);
+  }
+
+  if (measurementNode.getComputedTextLength() <= width) {
     return normalized;
   }
 
@@ -1036,12 +1081,54 @@ function truncateSvgText(measurementSelection, text, width) {
   while (shortened.length > 1) {
     shortened = shortened.slice(0, -1).trimEnd();
     measurementSelection.text(`${shortened}...`);
-    if (measurementSelection.node().getComputedTextLength() <= width) {
+    if (measurementNode.getComputedTextLength() <= width) {
       return `${shortened}...`;
     }
   }
 
   return "...";
+}
+
+function canMeasureSvgText(node) {
+  return Boolean(node && typeof node.getComputedTextLength === "function");
+}
+
+function renderSvgTextFallback(textSelection, text, maxLines, x) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) {
+    return;
+  }
+
+  if (maxLines <= 1) {
+    textSelection
+      .append("tspan")
+      .attr("x", x)
+      .attr("dy", "0em")
+      .text(truncateTextByCharacters(trimmed));
+    return;
+  }
+
+  const firstLineLength = 32;
+  const firstLine = trimmed.slice(0, firstLineLength).trim();
+  const remaining = trimmed.slice(firstLineLength).trim();
+  const secondLine = remaining ? truncateTextByCharacters(remaining, 28) : "";
+
+  [firstLine, secondLine].filter(Boolean).forEach((line, lineIndex) => {
+    textSelection
+      .append("tspan")
+      .attr("x", x)
+      .attr("dy", lineIndex === 0 ? "0em" : "1.16em")
+      .text(line);
+  });
+}
+
+function truncateTextByCharacters(text, maxLength = 30) {
+  const normalized = String(text || "").trim();
+  if (normalized.length <= maxLength) {
+    return normalized;
+  }
+
+  return `${normalized.slice(0, Math.max(1, maxLength - 3)).trimEnd()}...`;
 }
 
 function hasDedicatedPdf(node) {
