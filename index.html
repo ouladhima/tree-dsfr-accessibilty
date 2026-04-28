@@ -110,6 +110,41 @@
             </div>
           </div>
 
+          <div class="fr-mt-4w" id="graph-recherche">
+            <div class="fr-input-group">
+              <label class="fr-label" for="graph-search-input">
+                Rechercher une famille métier proposée ou un libellé métier proposé
+              </label>
+              <input
+                class="fr-input"
+                id="graph-search-input"
+                type="search"
+                autocomplete="off"
+                aria-describedby="graph-search-help graph-search-status"
+              >
+              <p class="fr-hint-text" id="graph-search-help">
+                La recherche inspecte les deux niveaux de la cartographie et affiche jusqu'à huit résultats.
+              </p>
+            </div>
+
+            <div
+              class="fr-btns-group fr-btns-group--inline-sm fr-btns-group--right fr-mb-2w"
+              role="group"
+              aria-label="Actions de recherche graphique"
+            >
+              <button class="fr-btn fr-btn--secondary" id="clear-graph-search" type="button">Effacer la recherche</button>
+            </div>
+
+            <p class="fr-text--sm fr-mb-2w" id="graph-search-status" role="status" aria-live="polite">
+              Chargement des données...
+            </p>
+
+            <div class="rmfp-search-results" id="graph-search-results-region" hidden>
+              <h3 class="fr-h6 fr-mb-2w" id="graph-search-results-title">Résultats de recherche</h3>
+              <ul class="rmfp-results-list fr-mb-0" id="graph-search-results" aria-labelledby="graph-search-results-title"></ul>
+            </div>
+          </div>
+
           <div class="fr-alert fr-alert--info fr-mt-4w" id="graph-empty" hidden>
             <h3 class="fr-alert__title">Vue graphique indisponible</h3>
             <p>
@@ -128,12 +163,12 @@
 
                 <div class="rmfp-graph-stats fr-mb-2w">
                   <p class="rmfp-graph-stat">
-                    <span class="rmfp-graph-stat-value" id="graph-code-value">N/A</span>
-                    <span class="rmfp-graph-stat-label">code métier INGRES</span>
+                    <span class="rmfp-graph-stat-value" id="graph-total-offers-value">0</span>
+                    <span class="rmfp-graph-stat-label">Nombre total des offres sur CSP</span>
                   </p>
                   <p class="rmfp-graph-stat">
-                    <span class="rmfp-graph-stat-value" id="graph-family-size">0</span>
-                    <span class="rmfp-graph-stat-label">métier(s) dans la famille</span>
+                    <span class="rmfp-graph-stat-value" id="graph-offer-percentage-value">0,0 %</span>
+                    <span class="rmfp-graph-stat-label">Pourcentage des offres sur CSP</span>
                   </p>
                 </div>
 
@@ -156,10 +191,6 @@
                     Télécharger
                   </a>
                 </div>
-
-                <p class="rmfp-graph-overlay-note fr-text--xs fr-mt-2w fr-mb-0">
-                  Le panneau de droite reprend le chemin complet et le lien documentaire associé.
-                </p>
               </div>
             </div>
           </div>

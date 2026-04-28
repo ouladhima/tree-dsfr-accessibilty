@@ -20,6 +20,11 @@ const elements = {
   searchResultsRegion: document.getElementById("search-results-region"),
   searchResults: document.getElementById("search-results"),
   clearSearchButton: document.getElementById("clear-search"),
+  graphSearchInput: document.getElementById("graph-search-input"),
+  graphSearchStatus: document.getElementById("graph-search-status"),
+  graphSearchResultsRegion: document.getElementById("graph-search-results-region"),
+  graphSearchResults: document.getElementById("graph-search-results"),
+  clearGraphSearchButton: document.getElementById("clear-graph-search"),
   collapseAllButton: document.getElementById("collapse-all"),
   expandFirstLevelButton: document.getElementById("expand-first-level"),
   treeRoot: document.getElementById("tree-root"),
@@ -45,8 +50,8 @@ const elements = {
   graphOverlayBadge: document.getElementById("graph-overlay-badge"),
   graphOverlayTitle: document.getElementById("graph-overlay-title"),
   graphOverlayPath: document.getElementById("graph-overlay-path"),
-  graphCodeValue: document.getElementById("graph-code-value"),
-  graphFamilySize: document.getElementById("graph-family-size"),
+  graphTotalOffersValue: document.getElementById("graph-total-offers-value"),
+  graphOfferPercentageValue: document.getElementById("graph-offer-percentage-value"),
   graphOpenLink: document.getElementById("graph-open-link"),
   graphDownloadLink: document.getElementById("graph-download-link"),
   recenterGraphButton: document.getElementById("recenter-graph"),
@@ -60,8 +65,17 @@ const state = {
   expandedIds: new Set(),
   selectedId: null,
   graphOverlayNodeId: null,
-  searchMatches: [],
-  searchQuery: "",
+  search: {
+    tree: {
+      matches: [],
+      query: "",
+    },
+    graph: {
+      matches: [],
+      query: "",
+    },
+  },
+  cspOfferStatsByNodeId: new Map(),
   graphLayout: {
     width: 0,
     height: 0,
@@ -73,16 +87,26 @@ bindUi();
 init().catch(handleInitError);
 
 function bindUi() {
-  elements.searchInput.addEventListener("input", onSearchInput);
-  elements.searchInput.addEventListener("keydown", onSearchKeyDown);
-  elements.clearSearchButton.addEventListener("click", clearSearch);
+  bindSearchUi("tree");
+  bindSearchUi("graph");
   elements.collapseAllButton.addEventListener("click", () => collapseAll());
   elements.expandFirstLevelButton.addEventListener("click", () => expandFirstLevel());
   elements.recenterGraphButton.addEventListener("click", recenterGraphOnCurrentTarget);
   elements.treeRoot.addEventListener("click", onTreeClick);
-  elements.searchResults.addEventListener("click", onSearchResultClick);
   document.addEventListener("click", onDocumentClick);
   window.addEventListener("resize", onWindowResize);
+}
+
+function bindSearchUi(context) {
+  const searchElements = getSearchElements(context);
+  if (!searchElements.input || !searchElements.results || !searchElements.clearButton) {
+    return;
+  }
+
+  searchElements.input.addEventListener("input", (event) => onSearchInput(event, context));
+  searchElements.input.addEventListener("keydown", (event) => onSearchKeyDown(event, context));
+  searchElements.clearButton.addEventListener("click", () => clearSearch(context));
+  searchElements.results.addEventListener("click", (event) => onSearchResultClick(event, context));
 }
 
 async function init() {
@@ -149,57 +173,68 @@ function annotateNode(node, parent) {
   return annotatedNode;
 }
 
-function onSearchInput(event) {
+function onSearchInput(event, context = "tree") {
   const rawQuery = String(event.target.value || "").trim();
-  state.searchQuery = rawQuery;
+  const searchState = getSearchState(context);
+  searchState.query = rawQuery;
 
   if (!rawQuery) {
-    state.searchMatches = [];
-    renderSearchResults();
-    updateStatus(getDefaultStatusText());
+    searchState.matches = [];
+    renderSearchResults(context);
+    updateStatus(getDefaultStatusText(), context);
     return;
   }
 
   const query = normalizeText(rawQuery);
-  state.searchMatches = state.records.filter((record) => record._search.includes(query)).slice(0, 8);
-  renderSearchResults();
+  searchState.matches = state.records.filter((record) => record._search.includes(query)).slice(0, 8);
+  renderSearchResults(context);
 
-  if (state.searchMatches.length) {
-    updateStatus(`${state.searchMatches.length} r\u00e9sultat(s) affich\u00e9(s) pour "${rawQuery}".`);
+  if (searchState.matches.length) {
+    updateStatus(`${searchState.matches.length} r\u00e9sultat(s) affich\u00e9(s) pour "${rawQuery}".`, context);
   } else {
-    updateStatus(`Aucun r\u00e9sultat pour "${rawQuery}".`);
+    updateStatus(`Aucun r\u00e9sultat pour "${rawQuery}".`, context);
   }
 }
 
-function onSearchKeyDown(event) {
-  if (event.key === "Escape" && state.searchQuery) {
-    clearSearch();
+function onSearchKeyDown(event, context = "tree") {
+  const searchState = getSearchState(context);
+
+  if (event.key === "Escape" && searchState.query) {
+    clearSearch(context);
     return;
   }
 
-  if (event.key === "Enter" && state.searchMatches.length > 0) {
+  if (event.key === "Enter" && searchState.matches.length > 0) {
     event.preventDefault();
-    selectRecord(state.searchMatches[0], { updateSearchField: true });
+    selectRecord(searchState.matches[0], {
+      focusTree: context !== "graph",
+      searchContext: context,
+      showGraphOverlay: context === "graph",
+      updateSearchField: true,
+    });
   }
 }
 
-function renderSearchResults() {
-  elements.searchResults.innerHTML = "";
+function renderSearchResults(context = "tree") {
+  const searchElements = getSearchElements(context);
+  const searchState = getSearchState(context);
 
-  if (!state.searchQuery) {
-    elements.searchResultsRegion.hidden = true;
+  searchElements.results.innerHTML = "";
+
+  if (!searchState.query) {
+    searchElements.resultsRegion.hidden = true;
     return;
   }
 
   const fragment = document.createDocumentFragment();
 
-  if (state.searchMatches.length === 0) {
+  if (searchState.matches.length === 0) {
     const emptyItem = document.createElement("li");
     emptyItem.className = "rmfp-result-item rmfp-result-item--empty";
     emptyItem.textContent = "Aucun r\u00e9sultat. Essayez un autre mot-cl\u00e9.";
     fragment.appendChild(emptyItem);
   } else {
-    state.searchMatches.forEach((record) => {
+    searchState.matches.forEach((record) => {
       const item = document.createElement("li");
       item.className = "rmfp-result-item";
 
@@ -223,11 +258,11 @@ function renderSearchResults() {
     });
   }
 
-  elements.searchResults.appendChild(fragment);
-  elements.searchResultsRegion.hidden = false;
+  searchElements.results.appendChild(fragment);
+  searchElements.resultsRegion.hidden = false;
 }
 
-function onSearchResultClick(event) {
+function onSearchResultClick(event, context = "tree") {
   const button = event.target.closest("button[data-record-id]");
   if (!button) {
     return;
@@ -238,7 +273,12 @@ function onSearchResultClick(event) {
     return;
   }
 
-  selectRecord(record, { updateSearchField: true });
+  selectRecord(record, {
+    focusTree: context !== "graph",
+    searchContext: context,
+    showGraphOverlay: context === "graph",
+    updateSearchField: true,
+  });
 }
 
 function selectRecord(record, options = {}) {
@@ -251,12 +291,13 @@ function selectRecord(record, options = {}) {
   hideSearchResults();
 
   if (options.updateSearchField) {
-    elements.searchInput.value = record.libelle_metier_propose;
+    getSearchElements(options.searchContext || "tree").input.value = record.libelle_metier_propose;
   }
 
   selectNode(node, {
-    focusElementId: getLeafButtonId(node.id),
+    focusElementId: options.focusTree === false ? null : getLeafButtonId(node.id),
     centerNodeId: node.id,
+    graphOverlayNodeId: options.showGraphOverlay ? node.id : null,
   });
 }
 
@@ -366,7 +407,7 @@ function expandPathToNode(node) {
 function render(options = {}) {
   renderTree();
   renderDetails();
-  renderGraph();
+  renderGraphSafely();
   renderGraphOverlay();
 
   if (options.focusElementId) {
@@ -375,6 +416,17 @@ function render(options = {}) {
 
   if (options.centerNodeId) {
     centerGraphOnNode(options.centerNodeId);
+  }
+}
+
+function renderGraphSafely() {
+  try {
+    renderGraph();
+  } catch (error) {
+    console.error("Le rendu de la vue graphique a échoué.", error);
+    setGraphUnavailableState(
+      "Un problème de rendu graphique est survenu. La navigation structurée reste entièrement utilisable."
+    );
   }
 }
 
@@ -461,11 +513,9 @@ function renderGraph() {
   elements.recenterGraphButton.disabled = graphUnavailable;
 
   if (graphUnavailable) {
-    state.graphLayout = { width: 0, height: 0, nodeFrames: new Map() };
-    elements.graphStage.style.width = "";
-    elements.graphStage.style.height = "";
-    elements.graphSvg.innerHTML = "";
-    hideGraphOverlay();
+    setGraphUnavailableState(
+      "La cartographie SVG ne peut pas être affichée pour le moment. La navigation structurée HTML reste entièrement utilisable."
+    );
     return;
   }
 
@@ -475,14 +525,9 @@ function renderGraph() {
   const links = hierarchy.links().filter((link) => link.source.depth > 0);
 
   if (nodes.length === 0) {
-    elements.graphEmpty.hidden = false;
-    elements.graphShell.hidden = true;
-    elements.recenterGraphButton.disabled = true;
-    state.graphLayout = { width: 0, height: 0, nodeFrames: new Map() };
-    elements.graphStage.style.width = "";
-    elements.graphStage.style.height = "";
-    elements.graphSvg.innerHTML = "";
-    hideGraphOverlay();
+    setGraphUnavailableState(
+      "Aucune donnée graphique n’est disponible pour le moment. La navigation structurée reste entièrement utilisable."
+    );
     return;
   }
 
@@ -512,6 +557,9 @@ function renderGraph() {
   elements.graphStage.style.width = `${width}px`;
   elements.graphStage.style.height = `${height}px`;
   state.graphLayout = { width, height, nodeFrames };
+  elements.graphEmpty.hidden = true;
+  elements.graphShell.hidden = false;
+  elements.recenterGraphButton.disabled = false;
 
   buildGraphDefs(svg);
   renderGraphColumns(svg, height, nodes);
@@ -612,6 +660,23 @@ function renderGraph() {
     titleText.selectAll("tspan").remove();
     wrapSvgText(titleText, node.data.name, getGraphNodeWidth(node.data) - 44, 2);
   });
+}
+
+function setGraphUnavailableState(message) {
+  state.graphLayout = { width: 0, height: 0, nodeFrames: new Map() };
+  elements.graphStage.style.width = "";
+  elements.graphStage.style.height = "";
+  elements.graphSvg.innerHTML = "";
+  elements.graphEmpty.hidden = false;
+  elements.graphShell.hidden = true;
+  elements.recenterGraphButton.disabled = true;
+
+  const alertText = elements.graphEmpty.querySelector("p");
+  if (alertText) {
+    alertText.textContent = message;
+  }
+
+  hideGraphOverlay();
 }
 
 function buildGraphDefs(svg) {
@@ -726,13 +791,16 @@ function renderGraphOverlay() {
   }
 
   const pdfPath = resolvePdfPath(node.file_pdf);
-  const parent = node.parentId ? state.nodesById.get(node.parentId) : null;
+  const cspOfferStats = getCspOfferStats(node.id);
 
   elements.graphOverlayBadge.textContent = "M\u00e9tier propos\u00e9";
   elements.graphOverlayTitle.textContent = node.name;
   elements.graphOverlayPath.textContent = node.path.join(" \u2192 ");
-  elements.graphCodeValue.textContent = node.code_metier_ingres || "N/A";
-  elements.graphFamilySize.textContent = new Intl.NumberFormat("fr-FR").format(parent?.leafCount || 1);
+  elements.graphTotalOffersValue.textContent = new Intl.NumberFormat("fr-FR").format(cspOfferStats.totalOffers);
+  elements.graphOfferPercentageValue.textContent = `${new Intl.NumberFormat("fr-FR", {
+    maximumFractionDigits: 1,
+    minimumFractionDigits: 1,
+  }).format(cspOfferStats.offerPercentage)} %`;
   elements.graphOpenLink.href = encodeUriSafe(pdfPath);
   elements.graphDownloadLink.href = encodeUriSafe(pdfPath);
   elements.graphDownloadLink.setAttribute("download", extractFileName(pdfPath));
@@ -832,7 +900,9 @@ function handleInitError(error) {
   setBadge("Erreur", "error");
   updateStatus("Impossible de charger les donn\u00e9es JSON.");
   elements.searchInput.disabled = true;
+  elements.graphSearchInput.disabled = true;
   elements.clearSearchButton.disabled = true;
+  elements.clearGraphSearchButton.disabled = true;
   elements.collapseAllButton.disabled = true;
   elements.expandFirstLevelButton.disabled = true;
   elements.recenterGraphButton.disabled = true;
@@ -848,16 +918,22 @@ function handleInitError(error) {
   elements.treeRoot.appendChild(errorItem);
 }
 
-function clearSearch() {
-  elements.searchInput.value = "";
-  hideSearchResults();
-  updateStatus(getDefaultStatusText());
+function clearSearch(context = "tree") {
+  const searchElements = getSearchElements(context);
+  searchElements.input.value = "";
+  hideSearchResults(context);
+  updateStatus(getDefaultStatusText(), context);
 }
 
-function hideSearchResults() {
-  state.searchQuery = "";
-  state.searchMatches = [];
-  renderSearchResults();
+function hideSearchResults(context) {
+  const contexts = context ? [context] : getSearchContexts();
+
+  contexts.forEach((searchContext) => {
+    const searchState = getSearchState(searchContext);
+    searchState.query = "";
+    searchState.matches = [];
+    renderSearchResults(searchContext);
+  });
 }
 
 function setBadge(text, kind) {
@@ -865,12 +941,47 @@ function setBadge(text, kind) {
   elements.datasetBadge.className = `fr-badge rmfp-badge rmfp-badge--${kind} fr-mb-0`;
 }
 
-function updateStatus(message) {
-  elements.searchStatus.textContent = message;
+function updateStatus(message, context) {
+  const contexts = context ? [context] : getSearchContexts();
+
+  contexts.forEach((searchContext) => {
+    getSearchElements(searchContext).status.textContent = message;
+  });
 }
 
 function getDefaultStatusText() {
   return `${state.records.length} m\u00e9tier(s) disponible(s). Ouvrez une famille puis s\u00e9lectionnez un m\u00e9tier propos\u00e9 pour afficher la fiche associ\u00e9e.`;
+}
+
+function getSearchContexts() {
+  return ["tree", "graph"].filter((context) => {
+    const searchElements = getSearchElements(context);
+    return searchElements.input && searchElements.status && searchElements.resultsRegion && searchElements.results;
+  });
+}
+
+function getSearchState(context) {
+  return state.search[context] || state.search.tree;
+}
+
+function getSearchElements(context) {
+  if (context === "graph") {
+    return {
+      input: elements.graphSearchInput,
+      status: elements.graphSearchStatus,
+      resultsRegion: elements.graphSearchResultsRegion,
+      results: elements.graphSearchResults,
+      clearButton: elements.clearGraphSearchButton,
+    };
+  }
+
+  return {
+    input: elements.searchInput,
+    status: elements.searchStatus,
+    resultsRegion: elements.searchResultsRegion,
+    results: elements.searchResults,
+    clearButton: elements.clearSearchButton,
+  };
 }
 
 function getNodeMeta(node) {
@@ -985,29 +1096,44 @@ function wrapSvgText(textSelection, text, width, maxLines = 2) {
     .attr("x", x)
     .attr("dy", 0)
     .style("visibility", "hidden");
+  const measurementNode = measurement.node();
+
+  if (!canMeasureSvgText(measurementNode)) {
+    measurement.remove();
+    renderSvgTextFallback(textSelection, String(text || ""), maxLines, x);
+    return;
+  }
+
   const lines = [];
   let index = 0;
 
-  while (index < words.length && lines.length < maxLines) {
-    let line = words[index];
-    index += 1;
-
-    while (index < words.length) {
-      const candidate = `${line} ${words[index]}`;
-      measurement.text(candidate);
-      if (measurement.node().getComputedTextLength() > width) {
-        break;
-      }
-      line = candidate;
+  try {
+    while (index < words.length && lines.length < maxLines) {
+      let line = words[index];
       index += 1;
+
+      while (index < words.length) {
+        const candidate = `${line} ${words[index]}`;
+        measurement.text(candidate);
+        if (measurementNode.getComputedTextLength() > width) {
+          break;
+        }
+        line = candidate;
+        index += 1;
+      }
+
+      lines.push(line);
     }
 
-    lines.push(line);
-  }
-
-  if (index < words.length) {
-    const remainingText = `${lines.pop() || ""} ${words.slice(index).join(" ")}`.trim();
-    lines.push(truncateSvgText(measurement, remainingText, width));
+    if (index < words.length) {
+      const remainingText = `${lines.pop() || ""} ${words.slice(index).join(" ")}`.trim();
+      lines.push(truncateSvgText(measurement, remainingText, width));
+    }
+  } catch (error) {
+    console.warn("Mesure SVG indisponible, repli sur une troncature simple.", error);
+    measurement.remove();
+    renderSvgTextFallback(textSelection, String(text || ""), maxLines, x);
+    return;
   }
 
   measurement.remove();
@@ -1028,7 +1154,13 @@ function truncateSvgText(measurementSelection, text, width) {
   }
 
   measurementSelection.text(normalized);
-  if (measurementSelection.node().getComputedTextLength() <= width) {
+  const measurementNode = measurementSelection.node();
+
+  if (!canMeasureSvgText(measurementNode)) {
+    return truncateTextByCharacters(normalized);
+  }
+
+  if (measurementNode.getComputedTextLength() <= width) {
     return normalized;
   }
 
@@ -1036,12 +1168,69 @@ function truncateSvgText(measurementSelection, text, width) {
   while (shortened.length > 1) {
     shortened = shortened.slice(0, -1).trimEnd();
     measurementSelection.text(`${shortened}...`);
-    if (measurementSelection.node().getComputedTextLength() <= width) {
+    if (measurementNode.getComputedTextLength() <= width) {
       return `${shortened}...`;
     }
   }
 
   return "...";
+}
+
+function canMeasureSvgText(node) {
+  return Boolean(node && typeof node.getComputedTextLength === "function");
+}
+
+function renderSvgTextFallback(textSelection, text, maxLines, x) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) {
+    return;
+  }
+
+  if (maxLines <= 1) {
+    textSelection
+      .append("tspan")
+      .attr("x", x)
+      .attr("dy", "0em")
+      .text(truncateTextByCharacters(trimmed));
+    return;
+  }
+
+  const firstLineLength = 32;
+  const firstLine = trimmed.slice(0, firstLineLength).trim();
+  const remaining = trimmed.slice(firstLineLength).trim();
+  const secondLine = remaining ? truncateTextByCharacters(remaining, 28) : "";
+
+  [firstLine, secondLine].filter(Boolean).forEach((line, lineIndex) => {
+    textSelection
+      .append("tspan")
+      .attr("x", x)
+      .attr("dy", lineIndex === 0 ? "0em" : "1.16em")
+      .text(line);
+  });
+}
+
+function truncateTextByCharacters(text, maxLength = 30) {
+  const normalized = String(text || "").trim();
+  if (normalized.length <= maxLength) {
+    return normalized;
+  }
+
+  return `${normalized.slice(0, Math.max(1, maxLength - 3)).trimEnd()}...`;
+}
+
+function getCspOfferStats(nodeId) {
+  if (!state.cspOfferStatsByNodeId.has(nodeId)) {
+    state.cspOfferStatsByNodeId.set(nodeId, {
+      offerPercentage: Math.round((Math.random() * 3.5 + 0.5) * 10) / 10,
+      totalOffers: getRandomInteger(100, 800),
+    });
+  }
+
+  return state.cspOfferStatsByNodeId.get(nodeId);
+}
+
+function getRandomInteger(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
 function hasDedicatedPdf(node) {
